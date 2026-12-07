@@ -14,13 +14,28 @@ SNI 1727 (`src/loads.rs`) and seismic base shear to SNI 1726
 (`src/seismic.rs`). Every quantity is an SI newtype (`src/units.rs`); every
 error is an `SniError` (`src/error.rs`).
 
+The library is pure calculation: no file, network, environment or console
+access, and no dependencies. Modules sit in two layers:
+
+| Layer | Modules | May import from the crate |
+|---|---|---|
+| foundation | `units`, `error` | nothing |
+| checks | `loads`, `seismic`, `deflection`, `steel/`, `concrete/` | the foundation and its own submodules, never another check |
+
+`src/lib.rs` only declares the modules and re-exports. Anything that prints
+belongs in `examples/`. `tests/architecture.rs` enforces all of this, and
+fails when a new top-level module is not in one of the two lists: add it to
+the test and to this table. A check that needs another check (a composite
+section, say) is a decision for the maintainer; ask in the issue.
+
 Read before you touch:
 
 - any check: "Things to be careful with" in CONTRIBUTING.md, and "Design
   principles" and "Scope and known limitations" in README.md.
 - units: "Unit convention" in README.md and `src/units.rs`.
 - tests: `tests/worked_examples.rs` (hand calculations written out in the
-  comments) and `tests/boundary_cases.rs`. Unit tests sit in a
+  comments), `tests/boundary_cases.rs`, `tests/hardening.rs` (input that
+  overflows) and `tests/architecture.rs` (the layer rules). Unit tests sit in a
   `#[cfg(test)] mod tests` at the end of each module in `src/`.
 - the profile catalogue: `src/steel/profiles.rs` and "Relationship to the SNI
   documents" in README.md.
@@ -29,7 +44,8 @@ Read before you touch:
 ## Commands
 
 Use the stable Rust toolchain with rustfmt and clippy. Every one of these must
-pass before you open or update a pull request. CI runs the same ones:
+pass before you open or update a pull request. CI runs the same ones, and
+runs `cargo test --locked` again on Rust 1.82:
 
 ```bash
 cargo fmt --all -- --check
@@ -70,8 +86,9 @@ Stop and ask the person you work for to provide them:
 
 - **English only** for code, identifiers, comments, commit messages and docs.
   Answer the person you work for in their language.
-- Target Rust 1.75 (`rust-version` in `Cargo.toml`), edition 2021. CI builds on
-  stable, so a newer feature passes CI and still breaks 1.75; do not use one.
+- Target Rust 1.82 (`rust-version` in `Cargo.toml`), edition 2021. The `msrv`
+  CI job builds and tests on 1.82, so a newer feature fails there; do not use
+  one.
 - `src/lib.rs` denies `missing_docs` and `unsafe_code`, and doc examples
   compile with `deny(warnings)`. Every public item has a doc comment.
 - No panics in library code: return `SniError`. `unwrap` and `expect` belong
@@ -101,6 +118,9 @@ Stop and ask the person you work for to provide them:
   structs and their fields, `SniError` variants, unit constructors and
   accessors such as `Force::kn` or `to_kn_m`). Callers depend on them.
 - Never add a function that takes a bare `f64` for a physical quantity.
+- Never return a computed capacity, effect or deflection without passing it
+  through `finite(...)` when it can overflow: `f64::min` ignores NaN, and an
+  infinite capacity reads as adequate.
 - Never copy text or tables out of an SNI standard; they are copyrighted by
   BSN.
 - Never bump the version in `Cargo.toml`, publish, tag or release.

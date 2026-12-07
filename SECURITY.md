@@ -17,9 +17,12 @@ Report it privately through GitHub's private vulnerability reporting: open the
 [Security tab](https://github.com/saimskywalker/imaji-structural-sni/security)
 and choose "Report a vulnerability". Only the maintainer can see the report.
 
-This crate is pure calculation with no I/O and no dependencies, so the
-realistic cases are input that makes it panic or loop instead of returning an
-error. A wrong result from a correct-looking input is an engineering bug, not
+This crate is pure calculation: it reads no files, opens no network
+connection, reads no environment variable, prints nothing and has no
+dependencies. `tests/architecture.rs` keeps it that way. The realistic cases
+are input that makes it panic or loop instead of returning an error, and
+anything in the GitHub workflows that lets a pull request run commands or
+reach a token. A wrong result from a correct-looking input is an engineering bug, not
 a vulnerability: please report that with the bug form, with the worked
 example that shows it.
 

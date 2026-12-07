@@ -23,9 +23,16 @@ cargo test --locked
 cargo doc --no-deps
 ```
 
-CI runs exactly these four on `ubuntu-latest` with the stable toolchain.
-Warnings are denied, and that includes `missing_docs`: a new public item
-without a doc comment fails the build.
+CI runs exactly these four on `ubuntu-latest` with the stable toolchain, and
+runs `cargo test --locked` again on Rust 1.82, the `rust-version` in
+`Cargo.toml`. Warnings are denied, and that includes `missing_docs`: a new
+public item without a doc comment fails the build.
+
+`cargo test` also compiles and runs the Rust code in README.md, and runs
+`tests/architecture.rs`, which keeps library code free of I/O, panics and
+dependencies, and keeps each check module (`loads`, `seismic`, `deflection`,
+`steel`, `concrete`) importing only `units`, `error` and itself. AGENTS.md
+has the layer table.
 
 ## Pull requests
 

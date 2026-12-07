@@ -25,7 +25,9 @@
 //! # Error handling
 //!
 //! Library code never panics. Input that is not physically meaningful, or that
-//! falls outside the clauses implemented here, comes back as [`SniError`].
+//! falls outside the clauses implemented here, comes back as [`SniError`]. So
+//! does finite input whose arithmetic overflows to infinity or NaN
+//! ([`SniError::NotFinite`]), rather than a result that reads as adequate.
 //! `unwrap` and `expect` appear only in tests, examples and doc examples.
 //!
 //! # What every check returns
@@ -101,3 +103,8 @@ pub mod steel;
 pub mod units;
 
 pub use error::{Result, SniError};
+
+/// The code blocks in README.md, compiled and run as doc tests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
