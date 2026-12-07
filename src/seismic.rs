@@ -23,7 +23,7 @@
 //! Vertical distribution, torsion, drift and the modal response spectrum method
 //! are out of scope.
 
-use crate::error::{in_range, non_negative, positive, Result};
+use crate::error::{finite, in_range, non_negative, positive, Result};
 use crate::units::{Force, Length};
 
 /// Which of the four expressions in clause 7.8.1 produced `Cs`.
@@ -148,8 +148,8 @@ pub struct BaseShearResult {
 pub fn approximate_period(ct: f64, hn: Length, x: f64) -> Result<f64> {
     let ct = positive("ct", ct)?;
     let hn_m = positive("hn", hn.to_m())?;
-    let x = crate::error::finite("x", x)?;
-    Ok(ct * hn_m.powf(x))
+    let x = finite("x", x)?;
+    finite("ta", ct * hn_m.powf(x))
 }
 
 /// The period to use in the base shear, `T = min(T_computed, Cu*Ta)`.
@@ -289,7 +289,7 @@ pub fn base_shear(input: &SeismicInput) -> Result<BaseShearResult> {
         cs,
         governing,
         weight: input.weight,
-        base_shear: Force::n(cs * weight),
+        base_shear: Force::n(finite("base_shear", cs * weight)?),
     })
 }
 

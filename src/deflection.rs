@@ -30,7 +30,7 @@
 //! The formulas here give elastic deflections for a single load case; combining
 //! them and applying long-term multipliers is the engineer's job.
 
-use crate::error::{non_negative, positive, Result};
+use crate::error::{finite, non_negative, positive, Result};
 use crate::units::{Force, Length, LineLoad, SecondMoment, Stress};
 
 /// A serviceability deflection limit expressed as span over a denominator.
@@ -86,7 +86,7 @@ impl DeflectionLimit {
     pub fn allowable(self, span: Length) -> Result<Length> {
         let span = positive("span", span.to_mm())?;
         let denominator = positive("denominator", self.denominator())?;
-        Ok(Length::mm(span / denominator))
+        Ok(Length::mm(finite("allowable", span / denominator)?))
     }
 }
 
@@ -198,7 +198,10 @@ pub fn simply_supported_uniform(
     let l = positive("span", span.to_mm())?;
     let e = positive("e", e.to_mpa())?;
     let i = positive("i", i.to_mm4())?;
-    Ok(Length::mm(5.0 * w * l.powi(4) / (384.0 * e * i)))
+    Ok(Length::mm(finite(
+        "delta",
+        5.0 * w * l.powi(4) / (384.0 * e * i),
+    )?))
 }
 
 /// Maximum deflection of a simply supported beam under a point load at midspan,
@@ -224,7 +227,7 @@ pub fn simply_supported_point_centre(
     let l = positive("span", span.to_mm())?;
     let e = positive("e", e.to_mpa())?;
     let i = positive("i", i.to_mm4())?;
-    Ok(Length::mm(p * l.powi(3) / (48.0 * e * i)))
+    Ok(Length::mm(finite("delta", p * l.powi(3) / (48.0 * e * i))?))
 }
 
 /// Deflection under a point load placed at distance `a` from the left support of
@@ -257,7 +260,10 @@ pub fn simply_supported_point_at(
     let e = positive("e", e.to_mpa())?;
     let i = positive("i", i.to_mm4())?;
     let b = l - a;
-    Ok(Length::mm(p * a * a * b * b / (3.0 * e * i * l)))
+    Ok(Length::mm(finite(
+        "delta",
+        p * a * a * b * b / (3.0 * e * i * l),
+    )?))
 }
 
 /// Tip deflection of a cantilever under a uniform load,
@@ -282,7 +288,7 @@ pub fn cantilever_uniform(w: LineLoad, span: Length, e: Stress, i: SecondMoment)
     let l = positive("span", span.to_mm())?;
     let e = positive("e", e.to_mpa())?;
     let i = positive("i", i.to_mm4())?;
-    Ok(Length::mm(w * l.powi(4) / (8.0 * e * i)))
+    Ok(Length::mm(finite("delta", w * l.powi(4) / (8.0 * e * i))?))
 }
 
 /// Tip deflection of a cantilever under a point load at the tip,
@@ -303,7 +309,7 @@ pub fn cantilever_point_tip(p: Force, span: Length, e: Stress, i: SecondMoment) 
     let l = positive("span", span.to_mm())?;
     let e = positive("e", e.to_mpa())?;
     let i = positive("i", i.to_mm4())?;
-    Ok(Length::mm(p * l.powi(3) / (3.0 * e * i)))
+    Ok(Length::mm(finite("delta", p * l.powi(3) / (3.0 * e * i))?))
 }
 
 #[cfg(test)]

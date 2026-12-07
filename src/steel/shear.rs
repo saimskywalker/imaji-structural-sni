@@ -13,7 +13,7 @@
 //! clause G2.1 alone. The tension field action of clause G2.2 is not implemented,
 //! so the result is conservative for a stiffened girder that could mobilise it.
 
-use crate::error::{positive, Result};
+use crate::error::{finite, positive, Result};
 use crate::steel::{LimitState, SteelSection, STEEL_E};
 use crate::units::{Area, Force, Stress};
 
@@ -147,7 +147,7 @@ pub fn stiffened_web_kv(a_over_h: f64) -> Result<f64> {
     if ratio > 3.0 {
         Ok(KV_UNSTIFFENED)
     } else {
-        Ok(5.0 + 5.0 / (ratio * ratio))
+        finite("kv", 5.0 + 5.0 / (ratio * ratio))
     }
 }
 
@@ -215,7 +215,7 @@ pub fn check_shear(input: &ShearInput) -> Result<ShearCheck> {
     let cv = cv.min(1.0);
 
     let aw = section.web_area();
-    let vn = Force::n(0.6 * fy * aw.to_mm2() * cv);
+    let vn = Force::n(finite("vn", 0.6 * fy * aw.to_mm2() * cv)?);
     let phi_vn = vn * phi_v;
     let ratio = if phi_vn.to_n() > 0.0 {
         vu / phi_vn.to_n()

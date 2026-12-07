@@ -18,7 +18,7 @@
 //! - `Cb` is an input. Compute it from the moment diagram of the segment being
 //!   checked; the default of 1.0 is always safe.
 
-use crate::error::{in_range, non_negative, positive, Result, SniError};
+use crate::error::{finite, in_range, non_negative, positive, Result, SniError};
 use crate::steel::section::{classify_flexural_section, SectionClassification, Slenderness};
 use crate::steel::{LimitState, SteelSection, STEEL_E};
 use crate::units::{Length, Moment, Stress};
@@ -157,7 +157,7 @@ pub fn lp(section: &SteelSection, fy: Stress, e: Stress) -> Result<Length> {
     let fy = positive("fy", fy.to_mpa())?;
     let e = positive("e", e.to_mpa())?;
     let ry = section.ry()?.to_mm();
-    Ok(Length::mm(1.76 * ry * (e / fy).sqrt()))
+    Ok(Length::mm(finite("lp", 1.76 * ry * (e / fy).sqrt())?))
 }
 
 /// Limiting unbraced length for inelastic lateral torsional buckling, `Lr`.
@@ -195,7 +195,10 @@ pub fn lr(section: &SteelSection, fy: Stress, e: Stress) -> Result<Length> {
     let x = j / (sx * ho);
     let fl = 0.7 * fy;
     let term = x + (x * x + 6.76 * (fl / e).powi(2)).sqrt();
-    Ok(Length::mm(1.95 * rts * (e / fl) * term.sqrt()))
+    Ok(Length::mm(finite(
+        "lr",
+        1.95 * rts * (e / fl) * term.sqrt(),
+    )?))
 }
 
 /// Nominal flexural strength limited by lateral torsional buckling, SNI 1729 F2.
@@ -228,7 +231,7 @@ pub fn lateral_torsional_buckling_strength(
 
     let zx = positive("zx", section.zx.to_mm3())?;
     let sx = positive("sx", section.sx.to_mm3())?;
-    let mp = zx * fy_v;
+    let mp = finite("mp", zx * fy_v)?;
 
     let lp_v = lp(section, fy, e)?.to_mm();
     let lr_v = lr(section, fy, e)?.to_mm();
@@ -252,8 +255,12 @@ pub fn lateral_torsional_buckling_strength(
     let ho = section.flange_centroid_distance().to_mm();
     let j = section.torsional_constant();
     let slenderness = lb_v / rts;
-    let fcr = cb * std::f64::consts::PI.powi(2) * e_v / slenderness.powi(2)
-        * (1.0 + 0.078 * j / (sx * ho) * slenderness.powi(2)).sqrt();
+    // f64::min ignores NaN, so an overflowed Fcr must be caught before the cap at Mp.
+    let fcr = finite(
+        "fcr",
+        cb * std::f64::consts::PI.powi(2) * e_v / slenderness.powi(2)
+            * (1.0 + 0.078 * j / (sx * ho) * slenderness.powi(2)).sqrt(),
+    )?;
     let mn = fcr * sx;
     Ok((Moment::n_mm(mn.min(mp)), LtbZone::Elastic))
 }
@@ -285,7 +292,7 @@ pub fn flange_local_buckling_strength(
     let e_v = positive("e", e.to_mpa())?;
     let sx = positive("sx", section.sx.to_mm3())?;
     let zx = positive("zx", section.zx.to_mm3())?;
-    let mp = zx * fy_v;
+    let mp = finite("mp", zx * fy_v)?;
 
     match class.flange {
         Slenderness::Compact => Ok(None),
@@ -297,7 +304,7 @@ pub fn flange_local_buckling_strength(
         }
         Slenderness::Slender => {
             let kc = (4.0 / class.lambda_web.sqrt()).clamp(0.35, 0.76);
-            let mn = 0.9 * e_v * kc * sx / class.lambda_flange.powi(2);
+            let mn = finite("mn", 0.9 * e_v * kc * sx / class.lambda_flange.powi(2))?;
             Ok(Some(Moment::n_mm(mn.min(mp))))
         }
     }
@@ -363,8 +370,8 @@ pub fn check_flexure(input: &FlexureInput) -> Result<FlexureCheck> {
     let zx = positive("zx", section.zx.to_mm3())?;
     let sx = positive("sx", section.sx.to_mm3())?;
 
-    let mp = Moment::n_mm(zx * fy);
-    let my = Moment::n_mm(sx * fy);
+    let mp = Moment::n_mm(finite("mp", zx * fy)?);
+    let my = Moment::n_mm(finite("my", sx * fy)?);
 
     let lp_v = lp(section, input.fy, input.e)?;
     let lr_v = lr(section, input.fy, input.e)?;

@@ -191,7 +191,7 @@ impl LoadCombination {
             + self.factors.roof * loads.roof_or_rain().value()
             + self.factors.wind * loads.wind.value()
             + self.factors.seismic * loads.seismic.value();
-        Ok(LoadEffect::new(value))
+        Ok(LoadEffect::new(finite("combined effect", value)?))
     }
 }
 
@@ -364,6 +364,9 @@ pub fn lrfd_combinations() -> Vec<LoadCombination> {
 /// 7  (0.9 - 0.2*Sds)D + rho*Qe
 /// ```
 ///
+/// The returned list holds the six combinations of [`lrfd_combinations`] that
+/// carry no seismic effect, in their usual order, followed by these two.
+///
 /// Supply the horizontal effect `Qe` as [`LoadSet::seismic`]; the redundancy
 /// factor `rho` is applied here, so do not pre-multiply it.
 ///
@@ -398,8 +401,7 @@ pub fn lrfd_combinations_with_vertical_seismic(sds: f64, rho: f64) -> Result<Vec
     let clause = "SNI 1727 cl. 2.3.1 with SNI 1726 cl. 7.4.2";
 
     let mut combos = lrfd_combinations();
-    combos.pop();
-    combos.pop();
+    combos.retain(|combo| combo.factors.seismic == 0.0);
     combos.push(LoadCombination::new(
         format!("({:.3})D + {rho:.2}Qe + 1.0L", 1.2 + ev),
         clause,
@@ -596,6 +598,33 @@ mod tests {
         assert!((report.results[6].value.value() - 254.0).abs() < 1e-9);
         // 0.76*100 + 1.0*40 = 116
         assert!((report.results[7].value.value() - 116.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn vertical_seismic_keeps_the_wind_uplift_case_and_replaces_both_seismic_ones() {
+        let combos = lrfd_combinations_with_vertical_seismic(0.7, 1.3).expect("combos");
+        let names: Vec<&str> = combos.iter().map(|c| c.name.as_str()).collect();
+        // 0.9D + 1.0W is a wind combination and must survive the swap.
+        assert!(names.contains(&"0.9D + 1.0W"), "{names:?}");
+        // Neither unshifted seismic combination may remain.
+        assert!(!names.contains(&"1.2D + 1.0E + 1.0L"), "{names:?}");
+        assert!(!names.contains(&"0.9D + 1.0E"), "{names:?}");
+        // Every combination that carries E carries it as rho*Qe.
+        for combo in combos.iter().filter(|c| c.factors.seismic != 0.0) {
+            assert!(
+                (combo.factors.seismic - 1.3).abs() < 1e-12,
+                "{}",
+                combo.name
+            );
+        }
+
+        // Net wind uplift is still found as the minimum: 0.9*50 - 120 = -75.
+        let loads = LoadSet::zero()
+            .with_dead(LoadEffect::new(50.0))
+            .with_wind(LoadEffect::new(-120.0));
+        let report = evaluate(&combos, &loads).expect("evaluate");
+        assert_eq!(report.minimum().combination.name, "0.9D + 1.0W");
+        assert!((report.minimum().value.value() + 75.0).abs() < 1e-9);
     }
 
     #[test]

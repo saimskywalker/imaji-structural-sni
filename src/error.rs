@@ -26,9 +26,10 @@ pub enum SniError {
         /// The value supplied, in the parameter's canonical unit.
         value: f64,
     },
-    /// A parameter was NaN or infinite.
+    /// A parameter was NaN or infinite, or a value computed from finite
+    /// parameters overflowed to infinity or NaN.
     NotFinite {
-        /// Name of the offending parameter.
+        /// Name of the offending parameter, or of the computed quantity.
         parameter: &'static str,
     },
     /// A parameter was finite but outside the range the clause is written for.

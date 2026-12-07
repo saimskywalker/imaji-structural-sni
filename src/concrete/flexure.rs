@@ -27,7 +27,7 @@
 //!   redesigned rather than accepted.
 
 use crate::concrete::ConcreteLimitState;
-use crate::error::{non_negative, positive, Result};
+use crate::error::{finite, non_negative, positive, Result};
 use crate::units::{Area, Length, Moment, Stress};
 
 /// Modulus of elasticity of non-prestressed reinforcement, `Es = 200 000 MPa`
@@ -394,7 +394,7 @@ pub fn check_beam_flexure(input: &ConcreteBeamInput) -> Result<ConcreteFlexureCh
     let epsilon_ty = fy / es;
     let (phi, behaviour) = strength_reduction_factor(epsilon_t, epsilon_ty, input.confinement)?;
 
-    let mn = Moment::n_mm(a_s * fy * (d - a / 2.0));
+    let mn = Moment::n_mm(finite("mn", a_s * fy * (d - a / 2.0))?);
     let phi_mn = mn * phi;
     let ratio = if phi_mn.to_n_mm() > 0.0 {
         mu / phi_mn.to_n_mm()
